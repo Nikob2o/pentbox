@@ -6,7 +6,7 @@
 # extensible dans le temps, comme Exegol a grandi.
 #
 # UID/GID de l'host injectés → pas de fichiers root:root dans le workspace.
-FROM debian:12-slim
+FROM debian:13-slim
 
 ARG HOST_UID=1000
 ARG HOST_GID=1000
@@ -20,11 +20,11 @@ ENV DEBIAN_FRONTEND=noninteractive \
 
 # --- Base système + confort + arsenal apt (dépôts Debian) ------------------ #
 RUN apt-get update && apt-get install -y --no-install-recommends \
-      ca-certificates curl wget gnupg git sudo perl \
+      ca-certificates curl wget gnupg git sudo perl libxml-writer-perl \
       zsh tmux vim less ncurses-bin asciinema \
       iproute2 iputils-ping dnsutils whois netcat-openbsd socat tcpdump \
       smbclient ldap-utils snmp openssh-client \
-      build-essential python3 python3-dev python3-pip pipx libffi-dev libssl-dev \
+      build-essential python3 python3-dev python3-pip python3-netifaces pipx libffi-dev libssl-dev \
       nmap masscan hydra medusa john hashcat sqlmap wfuzz dirb gobuster whatweb dnsrecon proxychains4 \
     && rm -rf /var/lib/apt/lists/*
 
@@ -52,7 +52,10 @@ RUN (git clone --depth 1 https://github.com/sullo/nikto /opt/nikto \
     || echo "WARN: installation de nikto échouée"
 
 # --- Arsenal supplémentaire (binaires Go/Rust + Responder git) ------------- #
-# Résilient : un téléchargement qui échoue n'interrompt pas le build (WARN).
+# Résilient : un téléchargement qui échoue n'interrompt pas le build (WARN) —
+# le smoke test final, lui, le fera échouer si l'outil manque.
+# Responder : netifaces vient d'apt (python3-netifaces), sa version PyPI ne
+# compile plus sous Python 3.12+ (distutils retiré).
 RUN (curl -fsSL -o /usr/local/bin/kerbrute \
         https://github.com/ropnop/kerbrute/releases/latest/download/kerbrute_linux_amd64 \
       && chmod +x /usr/local/bin/kerbrute) || echo "WARN: kerbrute" ; \
@@ -66,12 +69,17 @@ RUN (curl -fsSL -o /usr/local/bin/kerbrute \
       && chmod +x /usr/local/bin/responder) || echo "WARN: responder"
 
 # --- Bureau graphique (XFCE + VNC + noVNC), activé à la demande par --desktop  #
+# materia-gtk-theme a quitté Debian 13 : on pose le .deb de bookworm (paquet
+# « all » = thème pur, sans binaire) depuis le pool officiel.
 # x11vnc n'est pas le serveur (c'est Xvnc) : on l'installe pour son `-storepasswd`
 # qui génère un fichier passwd VNC standard (Debian ne fournit plus `vncpasswd`).
 RUN apt-get update && apt-get install -y --no-install-recommends \
       xfce4 xfce4-terminal tigervnc-standalone-server novnc websockify dbus-x11 xfonts-base \
-      firefox-esr materia-gtk-theme x11vnc \
-    && rm -rf /var/lib/apt/lists/*
+      firefox-esr x11vnc gtk2-engines-murrine gnome-themes-extra \
+    && curl -fsSL -o /tmp/materia.deb \
+         https://deb.debian.org/debian/pool/main/m/materia-gtk-theme/materia-gtk-theme_20210322-1_all.deb \
+    && apt-get install -y --no-install-recommends /tmp/materia.deb \
+    && rm -rf /var/lib/apt/lists/* /tmp/materia.deb
 
 # --- VPN (OpenVPN + WireGuard), activé à la demande par --vpn -------------- #
 # wireguard-go = implémentation userspace : wg-quick bascule dessus quand le
@@ -85,7 +93,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Baké dans l'image (choix assumé : +~2 Go) pour avoir les listes de référence
 # prêtes à l'emploi dans /usr/share/seclists et /usr/share/wordlists. Les
 # wordlists PERSO passent par le volume partagé `resources` (ro).
-RUN git clone --depth 1 https://github.com/danielmiessler/SecLists /usr/share/seclists \
+# Clone retenté (dépôt de ~2 Go : une coupure réseau en cours de route arrive).
+RUN for i in 1 2 3; do \
+      git clone --depth 1 https://github.com/danielmiessler/SecLists /usr/share/seclists && break; \
+      rm -rf /usr/share/seclists; sleep 10; \
+    done \
+    && test -d /usr/share/seclists/Passwords \
     && rm -rf /usr/share/seclists/.git \
     && mkdir -p /usr/share/wordlists \
     && ln -sf /usr/share/seclists /usr/share/wordlists/seclists \
@@ -114,9 +127,10 @@ COPY assets/history-templates /opt/pentbox/history-templates
 COPY assets/pentbox-wallpaper.png /opt/pentbox/wallpaper.png
 COPY assets/pentbox-logo.png /opt/pentbox/logo.png
 COPY assets/pentbox-run /usr/local/bin/pentbox-run
+COPY assets/pentbox-smoketest /usr/local/bin/pentbox-smoketest
 COPY assets/menu/applications/ /usr/share/applications/
 COPY assets/menu/desktop-directories/ /usr/share/desktop-directories/
-RUN chmod +x /usr/local/bin/pentbox-entrypoint /usr/local/bin/pentbox-shell /usr/local/bin/pentbox-desktop /usr/local/bin/pentbox-run /usr/local/bin/pentbox-vpn \
+RUN chmod +x /usr/local/bin/pentbox-entrypoint /usr/local/bin/pentbox-shell /usr/local/bin/pentbox-desktop /usr/local/bin/pentbox-run /usr/local/bin/pentbox-vpn /usr/local/bin/pentbox-smoketest \
     && chown -R "$HOST_UID:$HOST_GID" /home/${USERNAME}
 
 LABEL org.opencontainers.image.title="pentbox-kali" \
@@ -124,5 +138,9 @@ LABEL org.opencontainers.image.title="pentbox-kali" \
 
 USER ${USERNAME}
 WORKDIR /workspace
+
+# --- Contrôle final : un outil absent ou cassé fait échouer le build ------- #
+RUN pentbox-smoketest
+
 ENTRYPOINT ["/usr/local/bin/pentbox-entrypoint"]
 CMD ["sleep", "infinity"]

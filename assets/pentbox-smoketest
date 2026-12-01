@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# pentbox-smoketest — vérifie que l'arsenal de l'image est présent ET se lance.
+#
+# Exécuté en DERNIER layer de chaque Dockerfile : si un outil est absent ou
+# plante au démarrage (module Python/Perl/Ruby manquant…), le build échoue et
+# l'image n'est pas poussée. Les `|| echo WARN` des étapes d'install ne
+# peuvent donc plus masquer une casse. Relançable à la main dans une mission.
+#
+# Critère volontairement tolérant sur le code retour (chaque outil a ses
+# conventions pour --help/--version) : on échoue seulement si la commande
+# est introuvable (127), bloque (124), ou affiche une erreur de chargement.
+# PENTBOX_SMOKE_SKIP="outil1 outil2" : outils absents volontairement de l'image.
+set -u
+
+# outil:arguments (l'outil est lancé avec ces arguments)
+CHECKS=(
+  "nmap:--version" "masscan:--version" "hydra:-h" "medusa:-V" "john:--help"
+  "hashcat:--version" "sqlmap:--version" "wfuzz:--version" "gobuster:--help"
+  "dirb:" "whatweb:--version" "dnsrecon:-h" "proxychains4:--help" "nikto:-Version"
+  "secretsdump.py:-h" "GetUserSPNs.py:-h" "GetNPUsers.py:-h" "certipy:-h"
+  "mitm6:-h" "ldapdomaindump:-h" "coercer:-h" "enum4linux-ng:-h" "nxc:--version"
+  "bloodhound-python:-h" "kerbrute:--help" "responder:-h" "ffuf:-V"
+  "feroxbuster:-V" "smbclient:--version" "ldapsearch:-VV" "snmpwalk:--version"
+  "tcpdump:--version" "asciinema:--version"
+  "wg:--version" "wireguard-go:--version" "openvpn:--version"
+  "Xvnc:-version" "websockify:--help"
+)
+
+# Signatures d'une dépendance cassée (Python, Perl, Ruby, libs natives).
+BROKEN='Traceback \(most recent call last\)|ModuleNotFoundError|ImportError|Required module not found|Can.t locate .* in @INC|cannot load such file|LoadError|Bundler::GemNotFound|error while loading shared libraries'
+
+export HOME="${SMOKE_HOME:-$(mktemp -d)}"   # outils qui écrivent dans ~ (nxc…)
+fails=0
+for entry in "${CHECKS[@]}"; do
+    tool="${entry%%:*}"; args="${entry#*:}"
+    case " ${PENTBOX_SMOKE_SKIP:-} " in *" $tool "*) echo "--  $tool : ignoré"; continue ;; esac
+    if ! command -v "$tool" >/dev/null 2>&1; then
+        echo "KO  $tool : absent du PATH"; fails=$((fails + 1)); continue
+    fi
+    # shellcheck disable=SC2086
+    out=$(timeout 90 "$tool" $args </dev/null 2>&1); rc=$?
+    if [ "$rc" -eq 124 ]; then
+        echo "KO  $tool : bloqué (timeout)"; fails=$((fails + 1))
+    elif [ "$rc" -eq 126 ] || [ "$rc" -eq 127 ]; then
+        echo "KO  $tool : non exécutable (rc=$rc)"; echo "$out" | tail -n 3 | sed 's/^/      /'
+        fails=$((fails + 1))
+    elif echo "$out" | grep -Eq "$BROKEN"; then
+        echo "KO  $tool : dépendance cassée"; echo "$out" | grep -E "$BROKEN" | head -n 3 | sed 's/^/      /'
+        fails=$((fails + 1))
+    else
+        echo "ok  $tool"
+    fi
+done
+
+[ -z "${SMOKE_HOME:-}" ] && rm -rf "$HOME"
+echo "---"
+if [ "$fails" -gt 0 ]; then
+    echo "pentbox-smoketest : $fails outil(s) en échec"; exit 1
+fi
+echo "pentbox-smoketest : ${#CHECKS[@]} outils OK"

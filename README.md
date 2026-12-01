@@ -104,8 +104,14 @@ enrichis au fil de l'eau : recon/scan (nmap, masscan, gobuster, ffuf,
 feroxbuster, whatweb, dnsrecon), Active Directory (impacket, netexec, certipy,
 mitm6, coercer, bloodhound-python, kerbrute, enum4linux-ng), poisoning/MITM
 (responder, mitm6), web (sqlmap, wfuzz, nikto), et cassage (john, hashcat,
-hydra, medusa). Identique sur les deux bases (installé via apt/pipx/binaires côté
-kali, pacman côté blackarch).
+hydra, medusa). Quasi identique sur les deux bases (apt/pipx/binaires côté kali
+sur Debian 13, pacman côté blackarch ; wfuzz est absent de blackarch, il ne
+tourne plus sur Python ≥ 3.12 — ffuf/feroxbuster le remplacent).
+
+**Arsenal vérifié** — chaque image se termine par `pentbox-smoketest`, qui lance
+chaque outil (`--version`/`-h`) : un outil absent ou cassé (dépendance
+Python/Perl/Ruby manquante…) fait échouer le build, l'image n'est alors pas
+publiée. Relançable à la main dans une mission : `pentbox-smoketest`.
 
 **Workspaces persistants** — chaque mission a un dossier `~/.local/share/pentbox/workspaces/<mission>`
 monté sur `/workspace`. Les fichiers survivent à `rm` (seul le conteneur part).
@@ -169,7 +175,10 @@ Les images sont construites et publiées sur Docker Hub par GitHub Actions
 ([`.github/workflows/build.yml`](./.github/workflows/build.yml)) : matrice
 `[kali, blackarch]`, à chaque push touchant `images/` ou `assets/`, chaque semaine
 (fraîcheur des outils), ou à la demande. Le build tourne sur les runners
-GitHub — ton PC n'a pas à être allumé.
+GitHub — ton PC n'a pas à être allumé. Une image n'est poussée que si son
+`pentbox-smoketest` final passe. GitHub coupe les crons après 60 jours sans
+activité sur le dépôt : un job `keepalive` réactive le workflow à chaque run
+planifié pour l'éviter.
 
 **Brancher la publication :**
 

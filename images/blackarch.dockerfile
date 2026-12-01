@@ -24,10 +24,28 @@ RUN pacman -Sy --noconfirm --needed archlinux-keyring blackarch-keyring \
          zsh tmux vim less which asciinema ncurses \
          iproute2 iputils bind whois openbsd-netcat socat tcpdump net-snmp openldap smbclient \
          python python-pip python-pipx \
-         nmap masscan hydra medusa john hashcat sqlmap wfuzz gobuster whatweb dnsrecon proxychains-ng nikto \
+         nmap masscan hydra medusa john hashcat sqlmap gobuster dirb proxychains-ng nikto perl-xml-writer \
          impacket netexec certipy mitm6 coercer enum4linux-ng python-ldapdomaindump \
-         bloodhound-python responder ffuf feroxbuster kerbrute \
+         responder ffuf feroxbuster kerbrute \
     && pacman -Scc --noconfirm
+
+# --- Outils dont le paquet BlackArch est cassé ----------------------------- #
+# - whatweb : son post-install fait un `bundle install` qui compile des gems
+#   natives → échoue en silence sans compilateur (pacman ne le fait pas
+#   échouer). base-devel temporaire, purgé dans le MÊME layer.
+# - dnsrecon : le paquet oublie des dépendances Python (httpx, stamina) →
+#   pipx depuis git, venv complet et isolé.
+# - bloodhound-python : le paquet oublie ldap3_ad_auth → pipx (PyPI `bloodhound`).
+# - wfuzz : absent volontairement — il importe `imp` (retiré en Python 3.12)
+#   et `pkg_resources` ; ffuf et feroxbuster couvrent le besoin.
+ENV PIPX_HOME=/opt/pipx \
+    PIPX_BIN_DIR=/usr/local/bin
+RUN pacman -S --noconfirm --needed base-devel whatweb \
+    && pacman -Rns --noconfirm base-devel \
+    && pacman -Scc --noconfirm \
+    && pipx install "git+https://github.com/darkoperator/dnsrecon" \
+    && pipx install bloodhound \
+    && rm -rf /root/.cache
 
 # --- Bureau graphique (XFCE + VNC + noVNC), activé à la demande par --desktop  #
 RUN pacman -S --noconfirm --needed \
@@ -78,9 +96,11 @@ COPY assets/history-templates /opt/pentbox/history-templates
 COPY assets/pentbox-wallpaper.png /opt/pentbox/wallpaper.png
 COPY assets/pentbox-logo.png /opt/pentbox/logo.png
 COPY assets/pentbox-run /usr/local/bin/pentbox-run
+COPY assets/pentbox-smoketest /usr/local/bin/pentbox-smoketest
 COPY assets/menu/applications/ /usr/share/applications/
 COPY assets/menu/desktop-directories/ /usr/share/desktop-directories/
-RUN chmod +x /usr/local/bin/pentbox-entrypoint /usr/local/bin/pentbox-shell /usr/local/bin/pentbox-desktop /usr/local/bin/pentbox-run /usr/local/bin/pentbox-vpn \
+RUN chmod +x /usr/local/bin/pentbox-entrypoint /usr/local/bin/pentbox-shell /usr/local/bin/pentbox-desktop /usr/local/bin/pentbox-run /usr/local/bin/pentbox-vpn /usr/local/bin/pentbox-smoketest \
+    && rm -f /usr/share/applications/pentbox-wfuzz.desktop \
     && chown -R "$HOST_UID:$HOST_GID" /home/${USERNAME}
 
 LABEL org.opencontainers.image.title="pentbox-blackarch" \
@@ -88,5 +108,9 @@ LABEL org.opencontainers.image.title="pentbox-blackarch" \
 
 USER ${USERNAME}
 WORKDIR /workspace
+
+# --- Contrôle final : un outil absent ou cassé fait échouer le build ------- #
+RUN PENTBOX_SMOKE_SKIP="wfuzz" pentbox-smoketest
+
 ENTRYPOINT ["/usr/local/bin/pentbox-entrypoint"]
 CMD ["sleep", "infinity"]

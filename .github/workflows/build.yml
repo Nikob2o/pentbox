@@ -20,6 +20,20 @@ on:
   workflow_dispatch: {}    # déclenchement manuel
 
 jobs:
+  # GitHub désactive les workflows planifiés après 60 jours sans activité sur
+  # le dépôt (arrivé en sept. 2026 : images figées 2 mois). Ré-activer le
+  # workflow via l'API à chaque run planifié remet ce compteur à zéro.
+  keepalive:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Garder le cron actif
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/build.yml/enable"
+
   build:
     runs-on: ubuntu-latest
     strategy:
