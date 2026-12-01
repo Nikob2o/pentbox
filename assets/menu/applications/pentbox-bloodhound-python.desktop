@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=bloodhound-python
+Comment=Collecte AD pour BloodHound
+Exec=xfce4-terminal --title=bloodhound-python -e "pentbox-run bloodhound-python"
+Terminal=false
+Icon=utilities-terminal
+Categories=X-Pentbox-AD;

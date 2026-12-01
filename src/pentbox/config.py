@@ -2,7 +2,7 @@
 
 Chemins figés + chargement de la config TOML (lot 5). `tomllib` (stdlib ≥ 3.11)
 plutôt que PyYAML pour éviter tout souci de wheel ; repli sur le backport `tomli`
-en Python 3.9/3.10 (voir dépendance conditionnelle dans pyproject).
+en Python 3.10 (voir dépendance conditionnelle dans pyproject).
 """
 
 from __future__ import annotations

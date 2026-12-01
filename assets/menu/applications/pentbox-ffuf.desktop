@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=ffuf
+Comment=Fuzzing web rapide
+Exec=xfce4-terminal --title=ffuf -e "pentbox-run ffuf"
+Terminal=false
+Icon=utilities-terminal
+Categories=X-Pentbox-Web;

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=kerbrute
+Comment=Énumération / bruteforce Kerberos
+Exec=xfce4-terminal --title=kerbrute -e "pentbox-run kerbrute"
+Terminal=false
+Icon=utilities-terminal
+Categories=X-Pentbox-AD;

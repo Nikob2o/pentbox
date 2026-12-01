@@ -54,6 +54,8 @@ RUN (git clone --depth 1 https://github.com/sullo/nikto /opt/nikto \
 # --- Arsenal supplémentaire (binaires Go/Rust + Responder git) ------------- #
 # Résilient : un téléchargement qui échoue n'interrompt pas le build (WARN) —
 # le smoke test final, lui, le fera échouer si l'outil manque.
+# ffuf : la version figure dans le nom de l'asset → résolue via la redirection
+# de releases/latest (plus de version figée qui vieillit).
 # Responder : netifaces vient d'apt (python3-netifaces), sa version PyPI ne
 # compile plus sous Python 3.12+ (distutils retiré).
 RUN (curl -fsSL -o /usr/local/bin/kerbrute \
@@ -61,7 +63,8 @@ RUN (curl -fsSL -o /usr/local/bin/kerbrute \
       && chmod +x /usr/local/bin/kerbrute) || echo "WARN: kerbrute" ; \
     (curl -fsSL https://github.com/epi052/feroxbuster/releases/latest/download/x86_64-linux-feroxbuster.tar.gz \
         | tar -xz -C /usr/local/bin feroxbuster && chmod +x /usr/local/bin/feroxbuster) || echo "WARN: feroxbuster" ; \
-    (curl -fsSL https://github.com/ffuf/ffuf/releases/download/v2.1.0/ffuf_2.1.0_linux_amd64.tar.gz \
+    (v=$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/ffuf/ffuf/releases/latest | sed 's|.*/tag/v||') \
+      && curl -fsSL "https://github.com/ffuf/ffuf/releases/download/v${v}/ffuf_${v}_linux_amd64.tar.gz" \
         | tar -xz -C /usr/local/bin ffuf && chmod +x /usr/local/bin/ffuf) || echo "WARN: ffuf" ; \
     (git clone --depth 1 https://github.com/lgandx/Responder /opt/responder \
       && pip install --break-system-packages --no-cache-dir -r /opt/responder/requirements.txt \

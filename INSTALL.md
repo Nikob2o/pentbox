@@ -11,14 +11,15 @@ Il n'y a donc **rien à builder** côté utilisateur : Docker + le CLI, et c'est
 
 ## Compatibilité
 
-Hôte **Linux x86_64** avec Docker + Python ≥ 3.9 + pipx. Vérifié :
+Hôte **Linux x86_64** avec Docker + Python ≥ 3.10 + pipx. Vérifié :
 
 | Système hôte | Python | Statut |
 |---|---|---|
 | Arch / Manjaro | 3.13+ | ✅ |
 | Debian 12+ (bookworm) | 3.11+ | ✅ |
 | Ubuntu 24.04+ | 3.12+ | ✅ |
-| Ubuntu 22.04 / 20.04, Debian 11 | 3.10 / 3.9 | ✅ (backport `tomli` tiré automatiquement) |
+| Ubuntu 22.04 | 3.10 | ✅ (backport `tomli` tiré automatiquement) |
+| Debian 11, Ubuntu 20.04 | 3.9 / 3.8 | ❌ (Python en fin de vie, distributions hors support) |
 | Fedora récent | 3.12+ | ✅ |
 
 **Limites :**
@@ -58,7 +59,7 @@ sudo usermod -aG docker "$USER"
 > ⚠️ Après le `usermod`, **déconnecte-toi / reconnecte-toi** (ou lance `newgrp docker`)
 > pour que l'appartenance au groupe prenne effet. Vérifie avec `docker info`.
 
-### pipx (Python 3.9+)
+### pipx (Python 3.10+)
 
 ```bash
 # Arch          : sudo pacman -S python-pipx

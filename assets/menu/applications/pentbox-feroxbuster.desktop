@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=feroxbuster
+Comment=Découverte de contenu web récursive
+Exec=xfce4-terminal --title=feroxbuster -e "pentbox-run feroxbuster"
+Terminal=false
+Icon=utilities-terminal
+Categories=X-Pentbox-Web;

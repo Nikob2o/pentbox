@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=responder
+Comment=Poisoning LLMNR / NBT-NS / MDNS
+Exec=xfce4-terminal --title=responder -e "pentbox-run responder"
+Terminal=false
+Icon=utilities-terminal
+Categories=X-Pentbox-AD;

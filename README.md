@@ -27,7 +27,7 @@ mot de passe VNC, cohabitation de plusieurs bureaux, et **CI de publication**.
 > dépannage) : [`INSTALL.md`](./INSTALL.md).
 
 **Prérequis** : un hôte **Linux x86_64** avec Docker (démon démarré, utilisateur
-dans le groupe `docker`) et `pipx` (Python 3.9+).
+dans le groupe `docker`) et `pipx` (Python 3.10+).
 
 **En une commande** (installe le CLI + récupère l'image) :
 
